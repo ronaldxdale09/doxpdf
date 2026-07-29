@@ -26,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import { OpenPdfButton } from "@/features/upload/components/open-pdf-button";
 import { UploadDropzone } from "@/features/upload/components/upload-dropzone";
 import { APP_NAME } from "@/lib/constants";
+import { FAQ, REPO_URL, faqJsonLd } from "@/lib/seo";
 import { cn } from "@/lib/utils";
 
 /* ============================================================= doodles == */
@@ -169,6 +170,13 @@ const FEATURES = [
 export default function HomePage() {
   return (
     <div className="landing dark bg-background text-foreground min-h-dvh">
+      {/* FAQ structured data. The questions below are rendered as visible copy
+          too — Google ignores markup that doesn't match what's on the page. */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd()) }}
+      />
+
       {/* -------------------------------------------------------- header -- */}
       <header className="border-border/60 bg-background/80 sticky top-0 z-40 border-b backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
@@ -185,6 +193,12 @@ export default function HomePage() {
               className="text-muted-foreground hover:text-foreground hidden px-2.5 py-1 font-mono text-[11px] tracking-wide uppercase transition-colors sm:inline"
             >
               How it works
+            </a>
+            <a
+              href="#faq"
+              className="text-muted-foreground hover:text-foreground hidden px-2.5 py-1 font-mono text-[11px] tracking-wide uppercase transition-colors sm:inline"
+            >
+              FAQ
             </a>
             <span className="bg-border mx-1.5 hidden h-5 w-px sm:block" />
             <GitHubStar />
@@ -230,14 +244,19 @@ export default function HomePage() {
               Private PDF editor · on your device
             </span>
 
+            {/* The h1 carries the phrase people search for — it is the single
+                strongest on-page signal — while the line under it keeps the
+                original pain-question voice. */}
             <h1 className="text-signal font-sans mt-6 text-[2.3rem] leading-[0.95] font-extrabold tracking-[-0.03em] text-balance sm:text-[3.7rem]">
-              Why the f#k did that
-              <br className="hidden sm:block" /> PDF site keep my file?
+              The free, open-source PDF editor
+              <br className="hidden sm:block" /> that never sees your file
               <span className="caret" />
             </h1>
 
-            <p className="text-foreground/85 mt-4 text-lg font-medium">
-              {APP_NAME} <span className="marker">never</span> sees it.
+            <p className="text-foreground/85 mx-auto mt-4 max-w-lg text-lg font-medium text-balance">
+              Because &ldquo;upload your PDF here&rdquo; should{" "}
+              <span className="marker">never</span> mean &ldquo;and we&apos;ll
+              keep it.&rdquo;
             </p>
 
             <div className="mx-auto mt-6 max-w-md">
@@ -245,7 +264,7 @@ export default function HomePage() {
             </div>
 
             <ul className="text-muted-foreground mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 font-mono text-[10.5px] tracking-[0.12em] uppercase">
-              {["No account", "No upload", "No watermark", "Open source"].map(
+              {["No account", "No upload", "No watermark", "MIT licensed"].map(
                 (t) => (
                   <li key={t} className="flex items-center gap-1.5">
                     <Check className="text-signal size-3" />
@@ -445,6 +464,46 @@ export default function HomePage() {
                 </p>
               </div>
             </div>
+          </div>
+        </section>
+
+        {/* ------------------------------------------------------------ FAQ -- */}
+        <section id="faq" className="border-b">
+          <div className="mx-auto max-w-3xl px-4 py-20 sm:px-6 sm:py-24">
+            <div className="max-w-xl">
+              <p className="text-muted-foreground font-mono text-[11px] tracking-[0.2em] uppercase">
+                Straight answers
+              </p>
+              <h2 className="mt-3 text-3xl font-extrabold tracking-[-0.02em] text-balance sm:text-4xl">
+                What people ask before
+                <br className="hidden sm:block" /> trusting a{" "}
+                <span className="marker">PDF editor</span>
+              </h2>
+            </div>
+
+            <dl className="mt-12 divide-y">
+              {FAQ.map(({ q, a }) => (
+                <div key={q} className="grid gap-2 py-6 sm:grid-cols-[1fr_1.4fr] sm:gap-8">
+                  <dt className="text-foreground text-base font-semibold text-balance">
+                    {q}
+                  </dt>
+                  <dd className="text-muted-foreground text-[0.95rem] leading-relaxed">
+                    {a}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+
+            <p className="text-muted-foreground mt-10 text-sm">
+              Prefer to check for yourself?{" "}
+              <a
+                href={REPO_URL}
+                className="text-signal font-medium underline underline-offset-4"
+              >
+                Read the source on GitHub
+              </a>{" "}
+              — there is no server to inspect, because there isn&apos;t one.
+            </p>
           </div>
         </section>
 

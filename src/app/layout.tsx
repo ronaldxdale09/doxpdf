@@ -9,7 +9,16 @@ import {
 } from "next/font/google";
 
 import { Providers } from "@/components/providers";
-import { APP_DESCRIPTION, APP_NAME, APP_TAGLINE } from "@/lib/constants";
+import { APP_NAME } from "@/lib/constants";
+import {
+  HOME_DESCRIPTION,
+  HOME_TITLE,
+  REPO_URL,
+  SITE_KEYWORDS,
+  SITE_URL,
+  softwareApplicationJsonLd,
+  websiteJsonLd,
+} from "@/lib/seo";
 
 import "./globals.css";
 
@@ -53,21 +62,44 @@ const greatVibes = Great_Vibes({
 });
 
 export const metadata: Metadata = {
+  // Required for canonical/OG/Twitter URLs to resolve to absolute addresses.
+  metadataBase: new URL(SITE_URL),
   title: {
-    default: `${APP_NAME} — ${APP_TAGLINE}`,
+    default: HOME_TITLE,
     template: `%s · ${APP_NAME}`,
   },
-  description: APP_DESCRIPTION,
+  description: HOME_DESCRIPTION,
   applicationName: APP_NAME,
-  keywords: [
-    "PDF editor",
-    "edit PDF",
-    "free PDF editor",
-    "online PDF",
-    "sign PDF",
-    "annotate PDF",
-    "privacy",
-  ],
+  keywords: SITE_KEYWORDS,
+  authors: [{ name: "Ronald Dale Fuentebella", url: REPO_URL }],
+  creator: "Ronald Dale Fuentebella",
+  publisher: APP_NAME,
+  category: "technology",
+  alternates: { canonical: "/" },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+      "max-video-preview": -1,
+    },
+  },
+  openGraph: {
+    type: "website",
+    siteName: APP_NAME,
+    title: HOME_TITLE,
+    description: HOME_DESCRIPTION,
+    url: SITE_URL,
+    locale: "en_US",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: HOME_TITLE,
+    description: HOME_DESCRIPTION,
+  },
 };
 
 export const viewport: Viewport = {
@@ -91,6 +123,17 @@ export default function RootLayout({
       className={`${hankenGrotesk.variable} ${geistMono.variable} ${newsreader.variable} ${dancingScript.variable} ${caveat.variable} ${greatVibes.variable} h-full antialiased`}
     >
       <body className="bg-background text-foreground min-h-full font-sans">
+        {/* Site-wide structured data. Emitted server-side so crawlers that don't
+            run JavaScript still see it. */}
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify([
+              websiteJsonLd(),
+              softwareApplicationJsonLd(),
+            ]),
+          }}
+        />
         <Providers>{children}</Providers>
       </body>
     </html>
