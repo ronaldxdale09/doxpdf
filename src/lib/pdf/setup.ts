@@ -24,6 +24,12 @@ export const PDF_OPTIONS = {
   cMapUrl: "/pdf/cmaps/",
   cMapPacked: true,
   standardFontDataUrl: "/pdf/standard_fonts/",
+  // Never compile embedded PostScript functions via eval/new Function —
+  // the interpreter path is safer for untrusted files.
+  isEvalSupported: false,
+  // Cap single-image decode at 64 MP (~256 MB RGBA). A4 @ 600 dpi is ~35 MP,
+  // so real scans fit; decompression-bomb images get skipped with a warning.
+  maxImageSize: 64 * 1024 * 1024,
 } as const;
 
 export { pdfjs };

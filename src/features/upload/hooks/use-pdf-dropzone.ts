@@ -3,7 +3,7 @@
 import { useCallback, useRef, useState } from "react";
 
 import { MAX_FILE_SIZE, formatFileSize } from "@/lib/constants";
-import { isPdfFile } from "@/lib/pdf/file";
+import { hasPdfHeader, isPdfFile } from "@/lib/pdf/file";
 
 export interface UsePdfDropzoneOptions {
   onFile: (file: File) => void;
@@ -22,7 +22,7 @@ export function usePdfDropzone({ onFile, onError }: UsePdfDropzoneOptions) {
   const inputRef = useRef<HTMLInputElement>(null);
 
   const validateAndEmit = useCallback(
-    (file: File | null | undefined) => {
+    async (file: File | null | undefined) => {
       if (!file) return;
       if (!isPdfFile(file)) {
         onError?.("That doesn't look like a PDF. Please choose a .pdf file.");
@@ -32,6 +32,17 @@ export function usePdfDropzone({ onFile, onError }: UsePdfDropzoneOptions) {
         onError?.(
           `That file is ${formatFileSize(file.size)} — the limit is ${formatFileSize(MAX_FILE_SIZE)}.`,
         );
+        return;
+      }
+      try {
+        if (!(await hasPdfHeader(file))) {
+          onError?.(
+            "That file has a .pdf name but isn't a real PDF — it may be renamed or corrupted.",
+          );
+          return;
+        }
+      } catch {
+        onError?.("Couldn't read that file. Please try again.");
         return;
       }
       onFile(file);
@@ -45,7 +56,7 @@ export function usePdfDropzone({ onFile, onError }: UsePdfDropzoneOptions) {
       e.stopPropagation();
       dragDepth.current = 0;
       setIsDragging(false);
-      validateAndEmit(e.dataTransfer.files?.[0]);
+      void validateAndEmit(e.dataTransfer.files?.[0]);
     },
     [validateAndEmit],
   );
@@ -71,7 +82,7 @@ export function usePdfDropzone({ onFile, onError }: UsePdfDropzoneOptions) {
 
   const onInputChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
-      validateAndEmit(e.target.files?.[0]);
+      void validateAndEmit(e.target.files?.[0]);
       // Reset so selecting the same file again re-fires change.
       e.target.value = "";
     },

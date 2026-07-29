@@ -17,6 +17,25 @@ export function isPdfFile(file: File): boolean {
   );
 }
 
+/**
+ * Check the file content for a `%PDF-` header. The spec allows the header to
+ * sit anywhere in the first 1024 bytes (Acrobat is lenient; PDF.js scans the
+ * same window), so search that whole range rather than just byte 0.
+ */
+export async function hasPdfHeader(file: Blob): Promise<boolean> {
+  const HEADER = [0x25, 0x50, 0x44, 0x46, 0x2d]; // "%PDF-"
+  const head = new Uint8Array(
+    await file.slice(0, 1024 + HEADER.length).arrayBuffer(),
+  );
+  outer: for (let i = 0; i <= head.length - HEADER.length; i++) {
+    for (let j = 0; j < HEADER.length; j++) {
+      if (head[i + j] !== HEADER[j]) continue outer;
+    }
+    return true;
+  }
+  return false;
+}
+
 /** Strip a file extension, e.g. "contract.pdf" -> "contract". */
 export function getBaseName(fileName: string): string {
   const dot = fileName.lastIndexOf(".");

@@ -39,6 +39,12 @@ export function EditorShell() {
   useEditorShortcuts();
   useUnsavedGuard();
 
+  // The <Document error> fallback handles the UI; log the cause so failures
+  // are diagnosable from the console (no telemetry — this app stays offline).
+  const onLoadError = useCallback((error: Error) => {
+    console.error("[doxpdf] Failed to load PDF:", error);
+  }, []);
+
   const onLoadSuccess = useCallback(
     async (pdf: PDFDocumentProxy) => {
       setNumPages(pdf.numPages);
@@ -64,6 +70,8 @@ export function EditorShell() {
         file={file}
         options={PDF_OPTIONS}
         onLoadSuccess={onLoadSuccess}
+        onLoadError={onLoadError}
+        onSourceError={onLoadError}
         loading={<DocumentLoading />}
         error={<DocumentError />}
         noData={<DocumentLoading />}
