@@ -19,6 +19,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/components/ui/tabs";
+import { RemoveBackgroundDialog } from "@/features/images/components/remove-background-dialog";
 import { createAnnotation } from "@/lib/annotations/defaults";
 import { displaySize } from "@/lib/annotations/geometry";
 import { cn } from "@/lib/utils";
@@ -83,6 +84,8 @@ export function SignatureDialog() {
   const [fontIndex, setFontIndex] = useState(0);
   const [ink, setInk] = useState(INK_COLORS[0]);
   const [kind, setKind] = useState<SignatureKind>("signature");
+  /** Uploaded image awaiting the background-removal step. */
+  const [pendingUpload, setPendingUpload] = useState<string | null>(null);
 
   const commit = (dataUrl: string | null) => {
     if (!dataUrl) {
@@ -103,13 +106,36 @@ export function SignatureDialog() {
     commit(await typedSignatureToDataUrl(typed, family, ink));
   };
 
+  // A photographed or scanned signature arrives on a white (or shadowed) page.
+  // Offer the cutout before placing it, rather than dropping an opaque rectangle
+  // onto the document and making the user work out why it looks wrong.
   const handleUpload = async (file: File) => {
     try {
-      commit(await fileToImageDataUrl(file));
+      setPendingUpload(await fileToImageDataUrl(file));
     } catch {
       toast.error("Couldn't read that image.");
     }
   };
+
+  // The cutout step replaces the signature dialog while it's open, so the two
+  // don't stack.
+  if (pendingUpload) {
+    return (
+      <RemoveBackgroundDialog
+        src={pendingUpload}
+        title="Clean up your signature"
+        onClose={() => setPendingUpload(null)}
+        onApply={(dataUrl) => {
+          setPendingUpload(null);
+          commit(dataUrl);
+        }}
+        onSkip={(dataUrl) => {
+          setPendingUpload(null);
+          commit(dataUrl);
+        }}
+      />
+    );
+  }
 
   return (
     <Dialog

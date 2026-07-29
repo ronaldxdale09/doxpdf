@@ -9,6 +9,7 @@ import {
   ChevronDown,
   Circle,
   Copy,
+  Eraser,
   Italic,
   Minus,
   Pen,
@@ -28,6 +29,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
+import { RemoveBackgroundDialog } from "@/features/images/components/remove-background-dialog";
 import {
   ANNOTATION_COLORS,
   HIGHLIGHT_COLORS,
@@ -70,6 +72,8 @@ export function PropertiesBar() {
   const commit = useAnnotationStore((s) => s.commit);
   const remove = useAnnotationStore((s) => s.remove);
   const duplicate = useAnnotationStore((s) => s.duplicate);
+  /** Image handed to the background-removal dialog (null = closed). */
+  const [cutoutSrc, setCutoutSrc] = useState<string | null>(null);
 
   const target = selectedId
     ? (annotations.find((a) => a.id === selectedId) ?? null)
@@ -288,6 +292,29 @@ export function PropertiesBar() {
               +
             </button>
           </div>
+        </>
+      )}
+
+      {/* Background removal — any placed image, not just signatures. */}
+      {type === "image" && target?.imageSrc && (
+        <>
+          <button
+            type="button"
+            className="hover:bg-accent text-muted-foreground flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs"
+            onClick={() => setCutoutSrc(target.imageSrc!)}
+          >
+            <Eraser className="size-3.5" />
+            Remove background
+          </button>
+          <RemoveBackgroundDialog
+            src={cutoutSrc}
+            onClose={() => setCutoutSrc(null)}
+            onApply={(dataUrl) => {
+              setCutoutSrc(null);
+              commit();
+              update(target.id, { imageSrc: dataUrl });
+            }}
+          />
         </>
       )}
 
