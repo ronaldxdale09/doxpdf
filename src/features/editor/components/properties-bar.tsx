@@ -104,7 +104,13 @@ export function PropertiesBar() {
   const setFontSize = (s: number) => {
     if (target) {
       commit();
-      update(target.id, { fontSize: s });
+      // A reflow paragraph draws its own lines at `lineHeight`; scale it with the
+      // font so resizing doesn't cram the lines together (or tear them apart).
+      const patch: Partial<Annotation> = { fontSize: s };
+      if (target.reflow && target.lineHeight && target.fontSize) {
+        patch.lineHeight = (target.lineHeight / target.fontSize) * s;
+      }
+      update(target.id, patch);
     } else settings.setFontSize(s);
   };
   const toggle = (key: keyof Annotation) => {
@@ -216,24 +222,31 @@ export function PropertiesBar() {
             </>
           )}
           <div className="flex items-center">
-            <IconToggle
-              active={!!target?.bold}
-              onClick={() => toggle("bold")}
-              label="Bold"
-              icon={Bold}
-            />
-            <IconToggle
-              active={!!target?.italic}
-              onClick={() => toggle("italic")}
-              label="Italic"
-              icon={Italic}
-            />
-            <IconToggle
-              active={!!target?.underline}
-              onClick={() => toggle("underline")}
-              label="Underline"
-              icon={Underline}
-            />
+            {/* Weight/style are hidden for reflow paragraphs: the block is drawn
+                with one resolved font program (the same bytes on screen and in
+                the export), so these would toggle a flag nothing reads. */}
+            {!target?.reflow && (
+              <>
+                <IconToggle
+                  active={!!target?.bold}
+                  onClick={() => toggle("bold")}
+                  label="Bold"
+                  icon={Bold}
+                />
+                <IconToggle
+                  active={!!target?.italic}
+                  onClick={() => toggle("italic")}
+                  label="Italic"
+                  icon={Italic}
+                />
+                <IconToggle
+                  active={!!target?.underline}
+                  onClick={() => toggle("underline")}
+                  label="Underline"
+                  icon={Underline}
+                />
+              </>
+            )}
             <IconToggle
               active={false}
               onClick={() => {

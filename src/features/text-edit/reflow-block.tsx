@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { coverBox } from "@/lib/annotations/cover";
 import { getReflowFontBytes } from "@/lib/pdf/reflow/fonts";
 import { layoutParagraph, type Align } from "@/lib/pdf/reflow/layout";
 import { createMeasurer, type Measurer } from "@/lib/pdf/reflow/measure";
@@ -30,9 +31,13 @@ export function ReflowBlock({ a, scale, editing, onChange, onEndEdit }: ReflowBl
   const cacheKey = `${a.reflowFontId}:${fontSize}`;
 
   const ref = useRef<HTMLTextAreaElement>(null);
-  const [measurer, setMeasurer] = useState<Measurer | null>(
-    () => measurerCache.get(cacheKey) ?? null,
-  );
+  // Read straight from the cache so the measurer always matches the *current*
+  // font + size. (Holding it in state instead would keep the previous size's
+  // measurer whenever the new key happened to be cached already.) `ready` only
+  // exists to re-render once an async build lands.
+  const [ready, setReady] = useState(0);
+  const measurer: Measurer | null =
+    (a.reflowFontId ? measurerCache.get(cacheKey) : null) ?? null;
 
   // Build the fontkit measurer (async — fontkit is lazy-loaded).
   useEffect(() => {
@@ -42,7 +47,7 @@ export function ReflowBlock({ a, scale, editing, onChange, onEndEdit }: ReflowBl
     let active = true;
     createMeasurer(bytes, fontSize).then((m) => {
       measurerCache.set(cacheKey, m);
-      if (active) setMeasurer(m);
+      if (active) setReady((n) => n + 1);
     });
     return () => {
       active = false;
@@ -55,7 +60,9 @@ export function ReflowBlock({ a, scale, editing, onChange, onEndEdit }: ReflowBl
 
   const layout = useMemo(
     () => (measurer ? layoutParagraph(a.text ?? "", measurer.measure, a.width, align) : null),
-    [measurer, a.text, a.width, align],
+    // `ready` re-runs the memo when an async measurer build completes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [measurer, ready, a.text, a.width, align],
   );
 
   const px = (v: number) => v * scale;
@@ -70,8 +77,22 @@ export function ReflowBlock({ a, scale, editing, onChange, onEndEdit }: ReflowBl
     onChange(patch);
   };
 
+  const cover = coverBox(a);
+
   return (
-    <div className="relative size-full" style={{ backgroundColor: a.coverColor }}>
+    <div className="relative size-full">
+      {/* Opaque cover — sized independently of the (growing) block so it can
+          never erase the block below it. See lib/annotations/cover.ts. */}
+      {a.coverColor && (
+        <div
+          className="absolute top-0 left-0"
+          style={{
+            width: px(cover.width),
+            height: px(cover.height),
+            backgroundColor: a.coverColor,
+          }}
+        />
+      )}
       {layout ? (
         layout.placements.map((p, i) => (
           <span

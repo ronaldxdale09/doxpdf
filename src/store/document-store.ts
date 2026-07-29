@@ -9,7 +9,10 @@ import {
   clamp,
   getNextZoom,
 } from "@/lib/constants";
+import { clearFontIdentityCache } from "@/lib/pdf/fonts/identify";
 import { clearReflowFonts } from "@/lib/pdf/reflow/fonts";
+import { clearParagraphCache } from "@/lib/pdf/text-blocks";
+import { clearTextHitCache } from "@/lib/pdf/text-hit";
 import { useAnnotationStore } from "@/store/annotation-store";
 import { useSearchStore } from "@/store/search-store";
 import type {
@@ -24,7 +27,13 @@ import type {
 function resetDependentStores() {
   useAnnotationStore.getState().reset();
   useSearchStore.getState().clear();
+  // Inline-edit caches. All of these are keyed per document (PDF.js
+  // `loadedName`s and page numbers are reused across files), so carrying one
+  // over would edit text in the wrong font or at the wrong coordinates.
   clearReflowFonts();
+  clearFontIdentityCache();
+  clearParagraphCache();
+  clearTextHitCache();
 }
 
 interface DocumentState {

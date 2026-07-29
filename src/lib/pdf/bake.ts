@@ -14,6 +14,7 @@ import {
   rgb,
 } from "pdf-lib";
 
+import { coverBox } from "@/lib/annotations/cover";
 import { STAMP_PRESETS } from "@/lib/annotations/defaults";
 import type { Annotation } from "@/types/annotations";
 
@@ -222,11 +223,16 @@ export async function drawAnnotation(
     case "text": {
       // Inline edits cover the original glyphs with a sampled background first.
       if (a.coverColor) {
+        // Clamped to the original run/paragraph, grown only into the empty room
+        // beside/below it — never over the neighbouring content.
+        const cover = coverBox(a);
         page.drawRectangle({
           x: a.x,
-          y: boxY,
-          width: a.width,
-          height: a.height,
+          // `boxY` is the bottom of the annotation box; the cover is anchored to
+          // its TOP, so re-derive the bottom from the (possibly smaller) height.
+          y: H - a.y - cover.height,
+          width: cover.width,
+          height: cover.height,
           color: hexToRgb(a.coverColor),
         });
       }

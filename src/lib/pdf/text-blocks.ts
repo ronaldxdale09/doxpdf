@@ -260,6 +260,12 @@ export function detectParagraphs(runs: Run[]): Paragraph[] {
 const paraCache = new Map<number, Paragraph[]>();
 let paraToken: unknown = null;
 
+/** Drop cached paragraphs (call when the document changes). */
+export function clearParagraphCache() {
+  paraCache.clear();
+  paraToken = null;
+}
+
 /** Cached page → classified paragraphs. `token` keys the cache (pass the File). */
 export async function getPageParagraphs(
   proxy: PDFDocumentProxy,
@@ -276,6 +282,26 @@ export async function getPageParagraphs(
     paraCache.set(src, p);
   }
   return p;
+}
+
+/**
+ * Vertical room below `para` before the next block that shares its column —
+ * how far a reflowed paragraph's cover may grow without painting over what
+ * follows. Returns `pageHeight - para.y0` when nothing is below it.
+ */
+export function roomBelow(
+  paras: Paragraph[],
+  para: Paragraph,
+  pageHeight: number,
+): number {
+  let limit = pageHeight;
+  for (const p of paras) {
+    if (p === para || p.text.length === 0) continue;
+    if (p.y0 < para.y1) continue; // above, or vertically overlapping
+    if (p.x1 <= para.x0 || p.x0 >= para.x1) continue; // a different column
+    if (p.y0 < limit) limit = p.y0;
+  }
+  return Math.max(para.y1 - para.y0, limit - para.y0);
 }
 
 /**

@@ -142,11 +142,31 @@ The `Annotation` model gains `coverColor` (background painted behind the text,
 on screen and at bake) and `fontCategory`/`sourceFont` (export font selection +
 provenance). No existing tool changes behavior.
 
+## The cover is clamped, never free-growing
+
+The annotation box grows as you type — sideways for a single run, downward for a
+reflowed paragraph — so the replacement stays visible and exports in full. The
+**cover** deliberately does not follow it (`lib/annotations/cover.ts`):
+
+- it never shrinks below the original box, or deleting text would uncover the
+  glyphs it is hiding;
+- it never grows past the neighbouring run/block, or a long edit would paint a
+  filled rectangle over content the reader can't get back.
+
+So `coverWidth`/`coverHeight` (the original) and `coverMaxWidth`/`coverMaxHeight`
+(the room measured at creation by `roomRightOf` / `roomBelow`) bound the fill.
+Text that outgrows the room overlaps its neighbour — visibly wrong and fixable,
+rather than invisibly destructive. Screen and bake both call `coverBox`.
+
 ## Known limits (honest)
 
-- No paragraph **reflow** — long replacements shrink-to-fit the original width.
-- **Subset** fonts can't render newly typed glyphs in the exact face; the
-  classified fallback covers them (Stage 2 makes the fallback metric-exact).
+- **Subset** fonts can't render newly typed glyphs in the exact face. For the
+  reflow path we therefore only reuse an embedded program when it covers
+  printable ASCII as well as the paragraph's own text — otherwise pdf-lib would
+  bake `.notdef` tofu on the first unusual keystroke. Sans falls back to the
+  complete bundled face; serif/mono fall back to single-run editing.
+- Overlong replacements **overlap** the following content rather than reflowing
+  the rest of the page.
 - Background sampling assumes a roughly solid local background; text over
   photos/gradients won't blend perfectly.
 - The cover is **visual**; the original text remains under it until true removal

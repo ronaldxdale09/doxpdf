@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Rnd } from "react-rnd";
 
+import { coverBox } from "@/lib/annotations/cover";
 import { STAMP_PRESETS } from "@/lib/annotations/defaults";
 import { translatePoints } from "@/lib/annotations/geometry";
 import { ReflowBlock } from "@/features/text-edit/reflow-block";
@@ -321,53 +322,73 @@ function TextVisual({
     // Inline edits use ~no padding so replacement text aligns with the original;
     // free-floating text boxes keep a small inset.
     padding: (a.coverColor ? 0 : 2) * scale,
-    // Opaque cover hides the original PDF glyphs beneath an inline edit.
-    backgroundColor: a.coverColor,
   };
 
   // Inline edits stay on one line (matching the original run) and may extend
   // past the box; free text boxes wrap and clip to their bounds.
   const inline = !!a.coverColor;
 
+  // Opaque cover hiding the original PDF glyphs. Painted as its own layer,
+  // clamped so a growing edit can't erase the neighbouring run and a shrinking
+  // one can't uncover the original. See lib/annotations/cover.ts.
+  const cover = inline ? coverBox(a) : null;
+  const coverLayer = cover ? (
+    <div
+      className="absolute top-0 left-0"
+      style={{
+        width: cover.width * scale,
+        height: cover.height * scale,
+        backgroundColor: a.coverColor,
+      }}
+    />
+  ) : null;
+
   if (editing) {
     return (
-      <textarea
-        ref={ref}
-        value={a.text ?? ""}
-        wrap={inline ? "off" : "soft"}
-        onChange={(e) => {
-          const text = e.target.value;
-          // Grow inline edits to fit (never below the original cover width), so
-          // longer replacements stay fully visible while typing.
-          if (inline) {
-            const needed = measureInlineWidthPt(text, a, scale) + 8;
-            onChange(needed > a.width ? { text, width: needed } : { text });
-          } else {
-            onChange({ text });
-          }
-        }}
-        onBlur={onEndEdit}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") onEndEdit();
-          e.stopPropagation();
-        }}
-        className="size-full resize-none border-none bg-transparent whitespace-nowrap outline-none"
-        style={style}
-        placeholder="Type…"
-      />
+      <div className="relative size-full">
+        {coverLayer}
+        <textarea
+          ref={ref}
+          value={a.text ?? ""}
+          wrap={inline ? "off" : "soft"}
+          onChange={(e) => {
+            const text = e.target.value;
+            // Grow inline edits to fit (never below the original run width), so
+            // longer replacements stay fully visible while typing. The cover
+            // itself is clamped separately — see lib/annotations/cover.ts.
+            if (inline) {
+              const needed = measureInlineWidthPt(text, a, scale) + 8;
+              onChange(needed > a.width ? { text, width: needed } : { text });
+            } else {
+              onChange({ text });
+            }
+          }}
+          onBlur={onEndEdit}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") onEndEdit();
+            e.stopPropagation();
+          }}
+          className="absolute inset-0 size-full resize-none border-none bg-transparent whitespace-nowrap outline-none"
+          style={style}
+          placeholder="Type…"
+        />
+      </div>
     );
   }
 
   return (
-    <div
-      className={
-        inline
-          ? "size-full whitespace-nowrap"
-          : "size-full overflow-hidden break-words whitespace-pre-wrap"
-      }
-      style={style}
-    >
-      {a.text || <span className="opacity-40">Text</span>}
+    <div className="relative size-full">
+      {coverLayer}
+      <div
+        className={
+          inline
+            ? "absolute inset-0 size-full whitespace-nowrap"
+            : "size-full overflow-hidden break-words whitespace-pre-wrap"
+        }
+        style={style}
+      >
+        {a.text || <span className="opacity-40">Text</span>}
+      </div>
     </div>
   );
 }

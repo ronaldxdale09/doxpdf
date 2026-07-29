@@ -73,6 +73,21 @@ export interface Annotation {
   // Inline text edits (cover & replace over existing PDF text)
   /** Opaque fill painted behind the text — hides the original glyphs. */
   coverColor?: string;
+  /**
+   * Size of the original text the cover has to hide (points). The painted cover
+   * never shrinks below this, so deleting text can't reveal the old glyphs.
+   */
+  coverWidth?: number;
+  coverHeight?: number;
+  /**
+   * How far the cover may grow before it would paint over *neighbouring*
+   * content — the distance to the next run/block right of / below the original.
+   * The box itself keeps growing (so long replacements stay visible and export
+   * in full); only the opaque fill is capped, so an overlong edit overlaps its
+   * neighbours visibly instead of silently erasing them.
+   */
+  coverMaxWidth?: number;
+  coverMaxHeight?: number;
   /** Generic family used to pick the export font (sans→Helvetica, etc.). */
   fontCategory?: "sans" | "serif" | "mono";
   /** Real name of the font this edit is replacing (provenance / future reuse). */

@@ -7,8 +7,8 @@ import { displaySize } from "@/lib/annotations/geometry";
 import { sampleRunColors } from "@/lib/pdf/canvas-sample";
 import { identifyFont } from "@/lib/pdf/fonts/identify";
 import { resolveReflowFont } from "@/lib/pdf/reflow/fonts";
-import { findParagraphAt, getPageParagraphs } from "@/lib/pdf/text-blocks";
-import { findTextRunAt } from "@/lib/pdf/text-hit";
+import { findParagraphAt, getPageParagraphs, roomBelow } from "@/lib/pdf/text-blocks";
+import { findTextRunAt, getCachedTextItems, roomRightOf } from "@/lib/pdf/text-hit";
 import { useAnnotationStore } from "@/store/annotation-store";
 import { useDocumentStore } from "@/store/document-store";
 import { useEditorStore } from "@/store/editor-store";
@@ -74,6 +74,7 @@ export function useInlineTextEdit(slot: PageSlot) {
             const identity = await identifyFont(page, para.fontName);
             const reflowFont = await resolveReflowFont(
               identity,
+              para.fontName,
               para.fontSize,
               para.text,
             );
@@ -87,6 +88,9 @@ export function useInlineTextEdit(slot: PageSlot) {
               const colors = sampleRunColors(canvas, box, display.width, display.height);
               const annotation = createAnnotation("text", slot.id, {
                 ...box,
+                // The cover may grow down to (but not into) the next block.
+                coverHeight: box.height,
+                coverMaxHeight: roomBelow(paras, para, srcSize.height),
                 text: para.text,
                 fontSize: para.fontSize,
                 lineHeight: para.lineHeight,
@@ -118,9 +122,13 @@ export function useInlineTextEdit(slot: PageSlot) {
           width: run.width + PAD_X * 2,
           height: run.height + run.size * DESCENDER_PAD,
         };
+        const items = await getCachedTextItems(pdfProxy, slot.src, file);
         const colors = sampleRunColors(canvas, box, display.width, display.height);
         const annotation = createAnnotation("text", slot.id, {
           ...box,
+          // The cover may grow right up to (but not into) the next run.
+          coverWidth: box.width,
+          coverMaxWidth: roomRightOf(items, run, srcSize.width) + PAD_X,
           text: run.str,
           fontSize: run.size,
           fontFamily: identity.cssFamily,

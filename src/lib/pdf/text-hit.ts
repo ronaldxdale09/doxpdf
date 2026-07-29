@@ -37,6 +37,38 @@ async function itemsFor(
   return items;
 }
 
+/** The page's cached text runs (same cache `findTextRunAt` uses). */
+export async function getCachedTextItems(
+  proxy: PDFDocumentProxy,
+  src: number,
+  token: unknown,
+): Promise<TextItemBox[]> {
+  if (src <= 0) return [];
+  return itemsFor(proxy, src, token);
+}
+
+/**
+ * Horizontal room to the right of `run` before the next run on the same line —
+ * how far an inline edit's cover may grow without painting over its neighbour.
+ * Returns `pageWidth - run.x` when nothing follows on the line.
+ */
+export function roomRightOf(
+  items: TextItemBox[],
+  run: TextItemBox,
+  pageWidth: number,
+): number {
+  const midY = run.y + run.height / 2;
+  const runRight = run.x + run.width;
+  let limit = pageWidth;
+  for (const it of items) {
+    if (it === run || !it.str.trim()) continue;
+    if (it.x < runRight) continue; // not to the right
+    if (midY < it.y || midY > it.y + it.height) continue; // a different line
+    if (it.x < limit) limit = it.x;
+  }
+  return Math.max(run.width, limit - run.x);
+}
+
 /**
  * Return the text run under `point` (page points, top-left origin), or null.
  *

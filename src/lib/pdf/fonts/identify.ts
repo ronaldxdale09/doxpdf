@@ -54,6 +54,27 @@ const GENERIC: Record<FontClass["category"], string> = {
 
 // loadedName → registered stable CSS family (or null once we know we can't copy).
 const faceCache = new Map<string, string | null>();
+// loadedName → our copy of the embedded program. Cached because these run to
+// hundreds of KB and a double-click would otherwise copy them all over again.
+const bytesCache = new Map<string, Uint8Array | undefined>();
+
+// The FontFaces we added to `document.fonts`, so they can be removed again.
+const addedFaces = new Set<FontFace>();
+
+/**
+ * Drop everything keyed by `loadedName` (call when a new file is opened).
+ * Names like `g_d0_f1` are per-document: the same key in the next document is a
+ * *different* font, so reusing a cached face or its bytes would edit text in the
+ * wrong typeface.
+ */
+export function clearFontIdentityCache() {
+  faceCache.clear();
+  bytesCache.clear();
+  if (typeof document !== "undefined") {
+    for (const face of addedFaces) document.fonts.delete(face);
+  }
+  addedFaces.clear();
+}
 
 /** Best-effort: copy PDF.js's reconstructed (embedded) program into our FontFace. */
 async function registerStableFace(
@@ -72,6 +93,7 @@ async function registerStableFace(
     const face = new FontFace(family, bytes.buffer);
     await face.load();
     document.fonts.add(face);
+    addedFaces.add(face);
     faceCache.set(loadedName, family);
     return family;
   } catch {
@@ -122,14 +144,24 @@ export async function identifyFont(
   // 4. Generic, always last.
   families.push(generic);
 
-  // De-duplicate while preserving order, then join into one valid stack.
+  // Flatten (entry 3 is itself a comma-separated list), de-duplicate preserving
+  // order, then join into one valid stack. Flattening matters: without it a
+  // trailing generic inside `systemFontInfo.css` survives alongside our own.
   const seen = new Set<string>();
-  const stack = families.filter((f) => f && !seen.has(f) && seen.add(f));
+  const stack = families
+    .flatMap((f) => f.split(","))
+    .map((f) => f.trim())
+    .filter((f) => f && !seen.has(f) && seen.add(f));
 
-  const embeddedBytes =
-    font && !font.isType3Font && font.data && font.data.byteLength > 0
-      ? font.data.slice()
-      : undefined;
+  if (!bytesCache.has(loadedName)) {
+    bytesCache.set(
+      loadedName,
+      font && !font.isType3Font && font.data && font.data.byteLength > 0
+        ? font.data.slice()
+        : undefined,
+    );
+  }
+  const embeddedBytes = bytesCache.get(loadedName);
 
   return { ...cls, realName, cssFamily: stack.join(", "), embeddedBytes };
 }
